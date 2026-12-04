@@ -506,9 +506,15 @@ bool StreamHandler::resumeVideo(std::string position) {
         return true;
     }
 
-    streamVideo(currentUrl, position, cookies, referer, userAgent);
+    // A play/playing notification can follow the initial StreamUrl, or an
+    // earlier Resume. Do not restart a running TS producer in the same VDR
+    // media revision. An intentional seek first calls pauseVideo(), which
+    // joins and clears the old process before reaching this function.
+    if (streamHandler.load() != nullptr && !processExited.load()) {
+        return true;
+    }
 
-    return true;
+    return streamVideo(currentUrl, position, cookies, referer, userAgent);
 }
 
 void StreamHandler::terminateStream() {
