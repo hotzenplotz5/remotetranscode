@@ -1,3 +1,10 @@
+remotetranscode (0.1+git20261128.ca94751-1~ppa2) UNRELEASED; urgency=medium
+
+  * Keep repeated Resume calls from restarting an active TS producer.
+  * Retain explicit seek and pause/resume behavior.
+
+ -- hotzenplotz5 <hotzenplotz5@gmx.de>  Fri, 04 Dec 2026 21:22:00 +0100
+
 remotetranscode (0.1+git20261128.ca94751-1~ppa1) UNRELEASED; urgency=medium
 
   * Integrate upstream ca947518; keep Debian layout and static spdlog.
