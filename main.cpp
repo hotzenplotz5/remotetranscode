@@ -20,6 +20,7 @@
 #include "streamhandler.h"
 #include "transcodeconfig.h"
 #include "download.h"
+#include "livedash.h"
 
 TThreadedServer *thriftServer;
 
@@ -119,7 +120,7 @@ void RemoteTranscoderServer::Probe(std::string &_return, const ProbeType &input)
     auto videoInfo = stream->probeVideo(input.url, "0", input.cookies, input.referer, input.userAgent, input.postfix);
 
     if (videoInfo == nullptr) {
-        throw createException(401, "Unable to probeFfmpeg video");
+        throw createException(PROBE_ERROR_BASE + stream->getProbeError(), "Unable to probe the video");
     } else {
         _return = *videoInfo;
     }
@@ -602,6 +603,9 @@ int main(int argc, char* argv[]) {
             removeHandler(handler.begin()->first);
         }
     }
+
+    // after ffmpeg, which loads the manifests from there
+    livedash::shutdown();
 
     return 0;
 }

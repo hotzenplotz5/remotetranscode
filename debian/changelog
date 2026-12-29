@@ -1,3 +1,10 @@
+remotetranscode (0.1+git20261228.0d0ad2d-1~ppa3) UNRELEASED; urgency=medium
+
+  * Merge upstream 0d0ad2d, including live DASH and shared Thrift fixes.
+  * Preserve idempotent resume and offline Debian build preparation.
+
+ -- hotzenplotz5 <hotzenplotz5@gmx.de>  Tue, 29 Dec 2026 12:00:00 +0100
+
 remotetranscode (0.1+git20261128.ca94751-1~ppa2) UNRELEASED; urgency=medium
 
   * Keep repeated Resume calls from restarting an active TS producer.

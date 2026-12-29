@@ -1,4 +1,5 @@
 #include <unistd.h>
+#include <algorithm>
 #include <iomanip>
 #include "streamplayer.h"
 #include "addonhandler.h"
@@ -34,6 +35,7 @@ void usage() {
     printf("                 -k path_to_kodi\n");
     printf("                 -p probeFfmpeg only\n");
     printf("                 -s start position in seconds\n");
+    printf("                 -b seconds behind the live edge, for a live stream instead of -s\n");
     printf("                 [-l <level>] \n");
 }
 
@@ -47,11 +49,12 @@ int main(int argc, char *argv[]) {
     int loglevel = 1;
     bool probeOnly = false;
     int startPosition = 0;
+    int behindLive = 0;
 
     use_TCP = false;
 
     int c;
-    while ((c = getopt(argc, argv, "u:a:c:r:k:l:ps:")) != -1) {
+    while ((c = getopt(argc, argv, "u:a:c:r:k:l:ps:b:")) != -1) {
         switch (c) {
             case 'u': // URL to Manifest
                 url = std::string(optarg);
@@ -83,6 +86,10 @@ int main(int argc, char *argv[]) {
 
             case 's': // start position
                 startPosition = atoi(optarg);
+                continue;
+
+            case 'b': // seconds behind the live edge
+                behindLive = atoi(optarg);
                 continue;
 
             default:
@@ -150,6 +157,21 @@ int main(int argc, char *argv[]) {
     if (ret) {
         INFO("Open URL {}");
         if (probeOnly) {
+            // print the audio track the player selects, only this one is sent
+            int videoIndex = -1, audioIndex = -1;
+            if (handler->GetStreamIDs()) {
+                for (unsigned int i = 0; i < IDs.m_streamCount; ++i) {
+                    handler->GetStream(IDs.m_streamIds[i]);
+                }
+                handler->SelectStreams(&videoIndex, &audioIndex);
+
+                auto info = audioIndex < 0 ? nullptr : static_cast<INPUTSTREAM_INFO *>(handler->GetStream(IDs.m_streamIds[audioIndex]));
+                if (info != nullptr) {
+                    printf("dash2ts audio:%s:%u:%d:%s\n", info->m_codecName, info->m_Channels,
+                           (info->m_flags & INPUTSTREAM_FLAG_VISUAL_IMPAIRED) != 0 ? 1 : 0, info->m_language);
+                }
+            }
+
             // print result and exit
             printf("dash2ts result:%d:%d:%d:%ld:%ld:%d,\n", handler->GetTotalTime(0, true), handler->GetTime(), handler->GetCapabilities(), handler->PositionStream(), handler->LengthStream(), handler->IsRealTimeStream() ? 1 : 0);
             exit(EXIT_SUCCESS);
@@ -157,6 +179,13 @@ int main(int argc, char *argv[]) {
     } else {
         ERROR("Unable to open URL {}", url);
         exit(EXIT_FAILURE);
+    }
+
+    // The position counts from the begin of the time shift buffer, 0 would be the oldest
+    // picture (e.g. 2 hours ago). The total time ends at the live edge.
+    if (handler->IsRealTimeStream()) {
+        startPosition = std::max(0, handler->GetTotalTime(0, true) / 1000 - behindLive);
+        INFO("Live stream, start at {} s, {} s behind the live edge", startPosition, behindLive);
     }
 
     // start streaming

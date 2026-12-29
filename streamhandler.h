@@ -17,7 +17,19 @@ using json = nlohmann::json;
 extern std::map<std::string, std::string> transparentVideos;
 
 // timeouts and reconnects of ffmpeg for http(s) input
-void addNetworkOptions(std::vector<std::string>& callStr, const std::string& url);
+void addNetworkOptions(std::vector<std::string>& callStr, const std::string& url, bool reconnect = true);
+
+// the reason of a failed probe, the values are those of the error of an A/V object of HbbTV
+enum ProbeError {
+    PROBE_UNSUPPORTED_FORMAT = 0,
+    PROBE_NO_CONNECTION = 1,
+    PROBE_UNKNOWN_ERROR = 2,
+    PROBE_INVALID_CONTENT = 4,
+    PROBE_NOT_AVAILABLE = 5
+};
+
+// OperationFailed.code of Probe: PROBE_ERROR_BASE + ProbeError
+#define PROBE_ERROR_BASE 600
 
 class StreamHandler {
 private:
@@ -31,6 +43,8 @@ private:
     bool enableKodi;
     std::string kodiPath;
     bool isMpdStream;
+    bool isLiveDash = false;         // the url is a live DASH manifest
+    double liveOrigin = -1;          // the time (s) when position 0 was live, -1 before the start
     int capabilities;
 
 public:
@@ -40,6 +54,7 @@ public:
     void setKodi(bool enable, std::string path);
 
     std::shared_ptr<std::string> probeVideo(std::string url, std::string position, std::string cookies, std::string referer, std::string userAgent, std::string postfix);
+    int getProbeError() const { return probeError; }
     bool streamVideo(std::string url, std::string position, std::string cookies, std::string referer, std::string userAgent);
     bool pauseVideo();
     bool resumeVideo(std::string position);
@@ -79,6 +94,7 @@ private:
     json bstreams;
     bool ffmpegCopy;
     std::string duration;
+    int probeError = PROBE_NOT_AVAILABLE;
 
     // m3u streams
     m3u_stream m3u;
@@ -87,6 +103,10 @@ private:
     std::unique_ptr<MseRemuxer> mse;
 
     std::string currentUrl;
+
+    // live DASH: ffmpeg gets the manifest from livedash
+    std::string liveDashUrl;
+    std::string liveDashId;
 
     BrowserClient* browserClient;
     VdrClient* vdrClient;
@@ -98,10 +118,11 @@ private:
 
 private:
     std::shared_ptr<std::string> probeFfmpeg(const std::string& url);
+    std::string inputUrl(const std::string& url);
     std::shared_ptr<std::string> probeDash2ts(const std::string& url);
     bool createVideoWithLength(std::string seconds, const std::string& name);
 
     std::vector<std::string> prepareStreamCmd(std::string url, std::string position, std::string cookies, std::string referer, std::string userAgent);
     std::vector<std::string> prepareStreamM3uCmd(std::string url, std::string position, std::string cookies, std::string referer, std::string userAgent);
-    std::vector<std::string> prepareStreamDash2tsCmd(std::string url, std::string position, std::string cookies, std::string referer, std::string userAgent);
+    std::vector<std::string> prepareStreamDash2tsCmd(std::string url, std::string position, std::string cookies, std::string referer, std::string userAgent, int behindLive);
 };
